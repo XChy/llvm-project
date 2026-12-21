@@ -751,11 +751,10 @@ private:
 
     // A block cannot be a determinator if another state is live through it.
     // Check all collected state phis to find out the conflicting blocks.
+    DenseMap<BasicBlock *, SmallVector<BasicBlock *, 8>> UsesByDefBlock;
     for (Value *V : SeenValues) {
       auto *Phi = cast<PHINode>(V);
-      SmallVector<BasicBlock *, 8> Worklist;
-      SmallPtrSet<BasicBlock *, 16> Visited;
-      Visited.insert(Phi->getParent());
+      auto &Worklist = UsesByDefBlock[Phi->getParent()];
       for (Use &U : Phi->uses()) {
         auto *UserPhi = dyn_cast<PHINode>(U.getUser());
         if (UserPhi && SeenValues.contains(UserPhi))
@@ -763,7 +762,11 @@ private:
       }
       if (Phi == FirstDef)
         Worklist.push_back(SwitchBlock);
+    }
 
+    for (auto &[DefBB, Worklist] : UsesByDefBlock) {
+      SmallPtrSet<BasicBlock *, 16> Visited;
+      Visited.insert(DefBB);
       while (!Worklist.empty()) {
         BasicBlock *BB = Worklist.pop_back_val();
         if (!Visited.insert(BB).second)
